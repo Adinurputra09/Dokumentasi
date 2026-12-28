@@ -352,6 +352,15 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
 
 .nav.has-draft::after{content:"Draft";margin-left:auto;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(245,158,11,.18);color:var(--warn)}
 
+.datefilter{display:grid;gap:8px;margin-bottom:12px}
+.drow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.drow label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted);min-width:0}
+input[type=date]{width:100%;min-height:46px;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px;outline:none;color-scheme:light dark;-webkit-appearance:none;appearance:none;transition:border-color .15s,box-shadow .15s}
+input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,70,229,.15)}
+.dchips{display:flex;flex-wrap:wrap;gap:6px}
+.dchip{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--muted);transition:background .2s,color .2s,border-color .2s}
+.dchip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
 /* ===== dashboard dokumentasi ===== */
 .sec-h{font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:4px 2px 10px}
 #tab-dashboard>.sec-h:not(:first-child){margin-top:26px}
@@ -459,6 +468,18 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
         </div>
         <button type="button" class="ico" data-scan="s-q" data-label="untuk Pencarian" aria-label="Scan untuk cari"><i data-ic="scan"></i></button>
       </div>
+      <div class="datefilter" id="s-dates">
+        <div class="drow">
+          <label><span>Dari tanggal</span><input type="date" id="s-from"></label>
+          <label><span>Sampai tanggal</span><input type="date" id="s-to"></label>
+        </div>
+        <div class="dchips">
+          <button type="button" class="dchip" data-p="today">Hari ini</button>
+          <button type="button" class="dchip" data-p="7d">7 hari</button>
+          <button type="button" class="dchip" data-p="month">Bulan ini</button>
+          <button type="button" class="dchip on" data-p="all">Semua</button>
+        </div>
+      </div>
       <div class="resultbar"><span id="s-count">&nbsp;</span><span id="s-qty"></span></div>
       <div class="list wide" id="s-list"></div>
       <div class="more"><button class="btn" id="s-more" hidden>Muat lebih banyak</button></div>
@@ -541,6 +562,18 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
             <input type="search" id="dh-q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Cari no invoice">
           </div>
           <button type="button" class="ico" data-scan="dh-q" data-label="untuk Pencarian" aria-label="Scan untuk cari"><i data-ic="scan"></i></button>
+        </div>
+        <div class="datefilter" id="dh-dates">
+          <div class="drow">
+            <label><span>Dari tanggal</span><input type="date" id="dh-from"></label>
+            <label><span>Sampai tanggal</span><input type="date" id="dh-to"></label>
+          </div>
+          <div class="dchips">
+            <button type="button" class="dchip" data-p="today">Hari ini</button>
+            <button type="button" class="dchip" data-p="7d">7 hari</button>
+            <button type="button" class="dchip" data-p="month">Bulan ini</button>
+            <button type="button" class="dchip on" data-p="all">Semua</button>
+          </div>
         </div>
         <div class="resultbar"><span id="dh-count">&nbsp;</span></div>
         <div class="list" id="dh-list"></div>
@@ -1010,7 +1043,46 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
   $('#lb-next').addEventListener('click', function () { lbIdx = (lbIdx + 1) % lbItem._m.length; lbShow(); });
 
   /* ---------- pencarian ---------- */
-  var sState = { q: '', page: 1, hasMore: false, loading: false, req: 0 };
+  /* ---------- filter tanggal (dipakai pencarian Retur & riwayat Dokumentasi) ---------- */
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmtYmd(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; }
+  function presetRange(name) {
+    var t = new Date(), f = new Date();
+    if (name === 'today') { /* hari ini */ }
+    else if (name === '7d') f.setDate(t.getDate() - 6);
+    else if (name === 'month') f = new Date(t.getFullYear(), t.getMonth(), 1);
+    else return ['', ''];
+    return [ymd(f), ymd(t)];
+  }
+  function rangeText(f, t) {
+    if (f && t) return ' · ' + (f === t ? fmtYmd(f) : fmtYmd(f) + ' – ' + fmtYmd(t));
+    if (f) return ' · sejak ' + fmtYmd(f);
+    if (t) return ' · s/d ' + fmtYmd(t);
+    return '';
+  }
+  function initDateFilter(prefix, onChange) {
+    var from = $('#' + prefix + '-from'), to = $('#' + prefix + '-to'), box = $('#' + prefix + '-dates');
+    function mark() {
+      $$('.dchip', box).forEach(function (b) {
+        var r = presetRange(b.getAttribute('data-p'));
+        b.classList.toggle('on', r[0] === from.value && r[1] === to.value);
+      });
+    }
+    function fire() { mark(); onChange(from.value, to.value); }
+    from.addEventListener('change', function () { if (from.value && to.value && from.value > to.value) to.value = from.value; fire(); });
+    to.addEventListener('change', function () { if (from.value && to.value && to.value < from.value) from.value = to.value; fire(); });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.dchip') : null;
+      if (!b) return;
+      var r = presetRange(b.getAttribute('data-p'));
+      from.value = r[0];
+      to.value = r[1];
+      fire();
+    });
+    mark();
+  }
+
+  var sState = { q: '', from: '', to: '', page: 1, hasMore: false, loading: false, req: 0 };
   function loadData(reset) {
     if (sState.loading && !reset) return;
     if (reset) { sState.page = 1; }
@@ -1018,11 +1090,11 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
     sState.loading = true;
     if (reset) $('#s-list').innerHTML = '<div class="skeleton" style="grid-column:1/-1">Memuat…</div>';
     $('#s-more').disabled = true;
-    run('searchRetur', { q: sState.q, page: sState.page, pageSize: 20 }).then(function (r) {
+    run('searchRetur', { q: sState.q, from: sState.from, to: sState.to, page: sState.page, pageSize: 20 }).then(function (r) {
       if (token !== sState.req) return;
       dataLoaded = true;
-      renderItems($('#s-list'), r.items, sState.q ? 'Tidak ada data yang cocok.' : 'Belum ada data retur.', !reset);
-      $('#s-count').textContent = nf(r.total) + ' data ditemukan';
+      renderItems($('#s-list'), r.items, (sState.q || sState.from || sState.to) ? 'Tidak ada data yang cocok.' : 'Belum ada data retur.', !reset);
+      $('#s-count').textContent = nf(r.total) + ' data ditemukan' + rangeText(sState.from, sState.to);
       $('#s-qty').textContent = 'Total qty: ' + nf(r.totalQty);
       sState.hasMore = r.hasMore;
       $('#s-more').hidden = !r.hasMore;
@@ -2155,7 +2227,7 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
   var DOC_NEED = { before: 2, after: 2 }, DOC_MAX_VIDEOS = 1;
   var docMedia = { before: [], after: [], video: [] };
   var docToken = '', docTokenKey = '', docSaving = false, docLoaded = false, docSegCur = 'input';
-  var dhState = { q: '', page: 1, hasMore: false, loading: false, req: 0 };
+  var dhState = { q: '', from: '', to: '', page: 1, hasMore: false, loading: false, req: 0 };
   var dhTimer = null;
 
   function docInv() { return $('#d-invoice').value.trim(); }
@@ -2432,16 +2504,16 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
     dhState.loading = true;
     if (reset) $('#dh-list').innerHTML = '<div class="skeleton" style="grid-column:1/-1">Memuat…</div>';
     $('#dh-more').disabled = true;
-    run('searchDokumentasi', { q: dhState.q, page: dhState.page, pageSize: 12 }).then(function (r) {
+    run('searchDokumentasi', { q: dhState.q, from: dhState.from, to: dhState.to, page: dhState.page, pageSize: 12 }).then(function (r) {
       if (token !== dhState.req) return;
       docLoaded = true;
       var html = (r.items || []).map(docCardHtml).join('');
       if (reset) {
-        $('#dh-list').innerHTML = html || '<div class="empty" style="grid-column:1/-1">' + (dhState.q ? 'Tidak ada dokumentasi yang cocok.' : 'Belum ada dokumentasi.') + '</div>';
+        $('#dh-list').innerHTML = html || '<div class="empty" style="grid-column:1/-1">' + ((dhState.q || dhState.from || dhState.to) ? 'Tidak ada dokumentasi yang cocok.' : 'Belum ada dokumentasi.') + '</div>';
       } else {
         $('#dh-list').insertAdjacentHTML('beforeend', html);
       }
-      $('#dh-count').textContent = nf(r.total) + ' dokumentasi ditemukan';
+      $('#dh-count').textContent = nf(r.total) + ' dokumentasi ditemukan' + rangeText(dhState.from, dhState.to);
       dhState.hasMore = !!r.hasMore;
       $('#dh-more').hidden = !r.hasMore;
     }).catch(function (e) {
@@ -3239,6 +3311,8 @@ input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba
   /* ---------- init ---------- */
   if (!IN_APPS && !HOSTED) $('#pv-banner').hidden = false;
   paintIcons(document);
+  initDateFilter('s', function (f, t) { sState.from = f; sState.to = t; loadData(true); });
+  initDateFilter('dh', function (f, t) { dhState.from = f; dhState.to = t; loadDocs(true); });
   addLine(false);
   restoreDrafts();
   loadBrand();
