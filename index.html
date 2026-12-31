@@ -562,6 +562,12 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
 
     <!-- INPUT -->
     <section id="tab-input" class="tab">
+      <div class="seg" id="ret-seg">
+        <button type="button" class="on" data-rseg="input">Input Retur</button>
+        <button type="button" data-rseg="data">Data &amp; Cari</button>
+      </div>
+
+      <div id="ret-input">
       <div class="card form">
         <div class="dl ok" id="r-done" hidden></div>
         <div class="field" id="fld-invoice">
@@ -594,10 +600,9 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
         <button type="button" class="btn primary big" id="btn-save">Simpan Retur</button>
         <button type="button" class="btn" id="btn-clear-retur">Kosongkan form &amp; draft</button>
       </div>
-    </section>
+      </div>
 
-    <!-- DATA -->
-    <section id="tab-data" class="tab">
+      <div id="ret-data" hidden>
       <div class="searchbar">
         <div class="wrap">
           <span class="si" data-ic="search"></span>
@@ -620,6 +625,7 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
       <div class="resultbar"><span id="s-count">&nbsp;</span><span id="s-qty"></span></div>
       <div class="list wide" id="s-list"></div>
       <div class="more"><button class="btn" id="s-more" hidden>Muat lebih banyak</button></div>
+      </div>
     </section>
 
     <!-- DOKUMENTASI -->
@@ -729,8 +735,7 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
     <div class="drawer-sec">Menu</div>
     <button class="nav active" data-tab="dashboard"><i data-ic="grid"></i>Dashboard</button>
     <div class="drawer-sec">Retur</div>
-    <button class="nav" data-tab="input"><i data-ic="plus"></i>Input Retur</button>
-    <button class="nav" data-tab="data"><i data-ic="list"></i>Data &amp; Cari</button>
+    <button class="nav" data-tab="input"><i data-ic="plus"></i>Input &amp; Cari Retur</button>
     <div class="drawer-sec">Dokumentasi</div>
     <button class="nav" data-tab="doc"><i data-ic="camera"></i>Dokumentasi Online</button>
     <div class="drawer-f">AZKO Pluit A302 · scan, foto, simpan</div>
@@ -956,14 +961,28 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
   /* ---------- tab ---------- */
   var TITLES = {
     dashboard: ['Dashboard', 'Ringkasan barang retur online', 'Dashboard'],
-    input: ['Input Retur', 'Scan, foto, dan simpan data retur', 'Retur'],
-    data: ['Data & Cari', 'Cari berdasarkan artikel atau no invoice', 'Retur'],
+    input: ['Retur', 'Input data retur, atau cari riwayatnya', 'Retur'],
     doc: ['Dokumentasi Online', 'Foto before-after dan checklist packing per invoice', 'Dokumentasi']
   };
   var currentTab = 'dashboard';
-  var dashLoaded = false, dataLoaded = false;
+  var dashLoaded = false, dataLoaded = false, retSegCur = 'input';
+  // Sub-tab halaman Retur: "Input Retur" atau "Data & Cari" (sama seperti Dokumentasi)
+  function retSeg(which) {
+    retSegCur = which;
+    $$('#ret-seg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-rseg') === which); });
+    $('#ret-input').hidden = which !== 'input';
+    $('#ret-data').hidden = which !== 'data';
+    if (which === 'data' && !dataLoaded) loadData(true);
+    if (which === 'input') refreshLink();
+  }
+  $('#ret-seg').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (b) retSeg(b.getAttribute('data-rseg'));
+  });
 
   function showTab(tab) {
+    var sub = null;
+    if (tab === 'data') { tab = 'input'; sub = 'data'; }   // "Data & Cari" kini bagian dari halaman Retur
     if (!TITLES[tab]) return;
     currentTab = tab;
     setMenu(false);
@@ -975,16 +994,15 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
     document.body.classList.toggle('on-dash', tab === 'dashboard');
     window.scrollTo(0, 0);
     if (tab === 'dashboard' && !dashLoaded) loadDashboard();
-    if (tab === 'data' && !dataLoaded) loadData(true);
     if (tab === 'doc') docSeg(docSegCur);
-    if (tab === 'input') refreshLink();
+    if (tab === 'input') retSeg(sub || 'input');
   }
   $$('.nav').forEach(function (b) {
     b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
   });
   $('#btn-refresh').addEventListener('click', function () {
     if (currentTab === 'dashboard') loadDashboard();
-    else if (currentTab === 'data') loadData(true);
+    else if (currentTab === 'input' && retSegCur === 'data') loadData(true);
     else if (currentTab === 'doc' && docSegCur === 'history') loadDocs(true);
     else toast('Form tidak perlu dimuat ulang.');
   });
@@ -3830,7 +3848,7 @@ input[type=date]:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(79,
     }).catch(function () { }).then(function () { draftReady = true; });
   }
   ['input', 'change', 'click'].forEach(function (ev) {
-    $('#tab-input').addEventListener(ev, function () { scheduleDraft('retur'); });
+    $('#ret-input').addEventListener(ev, function () { scheduleDraft('retur'); });
     $('#doc-input').addEventListener(ev, function () { scheduleDraft('doc'); });
   });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushDrafts(); });
